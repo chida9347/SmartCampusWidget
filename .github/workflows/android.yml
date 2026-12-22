@@ -1,3 +1,4 @@
+
 name: Build Smart Campus APK
 
 on:
@@ -11,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,15 +26,50 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
-        run: unzip -q SmartCampusWidget-AndroidStudio-Project.zip -d .
+      - name: Extract Android project
+        run: |
+          unzip -q SmartCampusWidget-AndroidStudio-Project.zip -d .
 
-      - name: Build APK
-        run: gradle -p SmartCampusWidget :app:assembleDebug
+      - name: Fix Java and Kotlin JVM compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("SmartCampusWidget/app/build.gradle.kts")
+          s = p.read_text()
+
+          s = re.sub(
+              r'compileOptions\s*\{.*?\}',
+              '''compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }''',
+              s,
+              flags=re.S
+          )
+
+          s = re.sub(
+              r'kotlinOptions\s*\{.*?\}',
+              '''kotlinOptions {
+                  jvmTarget = "17"
+              }''',
+              s,
+              flags=re.S
+          )
+
+          p.write_text(s)
+          print("Java and Kotlin JVM targets set to 17")
+          PY
+
+      - name: Build Debug APK
+        run: |
+          gradle -p SmartCampusWidget :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SmartCampus-APK
           path: SmartCampusWidget/app/build/outputs/apk/debug/*.apk
-          
+          if-no-files-found: error
+          retention-days: 7
