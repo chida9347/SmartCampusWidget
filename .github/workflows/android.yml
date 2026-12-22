@@ -30,12 +30,47 @@ jobs:
         run: |
           unzip -q SmartCampusWidget-AndroidStudio-Project.zip -d .
 
-      - name: Fix Kotlin coroutine import
+      - name: Repair Kotlin source and dependencies
         run: |
-          FILE="SmartCampusWidget/app/src/main/java/com/chida/smartcampus/MainActivity.kt"
-          grep -q '^import kotlinx.coroutines.launch$' "$FILE" || sed -i '/^package com.chida.smartcampus$/a\\\nimport kotlinx.coroutines.launch' "$FILE"
-          echo "Coroutine import checked:"
-          grep 'import kotlinx.coroutines.launch' "$FILE"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("SmartCampusWidget/app/src/main/java/com/chida/smartcampus/MainActivity.kt")
+          s = p.read_text()
+
+          # Remove the malformed import inserted by the previous workflow.
+          s = s.replace(r"\nimport kotlinx.coroutines.launch", "")
+
+          required = [
+              "import kotlinx.coroutines.CoroutineScope",
+              "import kotlinx.coroutines.Dispatchers",
+              "import kotlinx.coroutines.launch"
+          ]
+
+          lines = s.splitlines()
+          for imp in required:
+              if imp not in lines:
+                  package_index = next(
+                      i for i, line in enumerate(lines)
+                      if line.startswith("package ")
+                  )
+                  lines.insert(package_index + 1, imp)
+
+          p.write_text("\n".join(lines) + "\n")
+
+          # Ensure the coroutine library is available.
+          g = Path("SmartCampusWidget/app/build.gradle.kts")
+          gs = g.read_text()
+          dependency = 'implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")'
+          if dependency not in gs:
+              gs = gs.replace(
+                  'implementation("androidx.glance:glance-material:1.1.1")',
+                  'implementation("androidx.glance:glance-material:1.1.1")\n    ' + dependency
+              )
+          g.write_text(gs)
+
+          print("Kotlin imports and coroutine dependency repaired.")
+          PY
 
       - name: Align JVM targets
         run: |
