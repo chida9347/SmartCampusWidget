@@ -15,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,14 +30,18 @@ jobs:
         run: |
           unzip -q SmartCampusWidget-AndroidStudio-Project.zip -d .
 
-      - name: Align Java and Kotlin targets
+      - name: Fix Kotlin coroutine import
+        run: |
+          FILE="SmartCampusWidget/app/src/main/java/com/chida/smartcampus/MainActivity.kt"
+          grep -q '^import kotlinx.coroutines.launch$' "$FILE" || sed -i '/^package com.chida.smartcampus$/a\\\nimport kotlinx.coroutines.launch' "$FILE"
+          echo "Coroutine import checked:"
+          grep 'import kotlinx.coroutines.launch' "$FILE"
+
+      - name: Align JVM targets
         run: |
           sed -i 's/jvmTarget = "17"/jvmTarget = "1.8"/' SmartCampusWidget/app/build.gradle.kts
 
-          echo "Checking JVM targets:"
-          grep -E 'jvmTarget|sourceCompatibility|targetCompatibility' SmartCampusWidget/app/build.gradle.kts
-
-      - name: Build APK
+      - name: Build Debug APK
         run: |
           gradle -p SmartCampusWidget :app:assembleDebug
 
@@ -48,4 +52,3 @@ jobs:
           path: SmartCampusWidget/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
-          
