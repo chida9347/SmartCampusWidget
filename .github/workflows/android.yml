@@ -15,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,39 +30,14 @@ jobs:
         run: |
           unzip -q SmartCampusWidget-AndroidStudio-Project.zip -d .
 
-      - name: Fix Java and Kotlin JVM compatibility
+      - name: Align Java and Kotlin targets
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
+          sed -i 's/jvmTarget = "17"/jvmTarget = "1.8"/' SmartCampusWidget/app/build.gradle.kts
 
-          p = Path("SmartCampusWidget/app/build.gradle.kts")
-          s = p.read_text()
+          echo "Checking JVM targets:"
+          grep -E 'jvmTarget|sourceCompatibility|targetCompatibility' SmartCampusWidget/app/build.gradle.kts
 
-          s = re.sub(
-              r'compileOptions\s*\{.*?\}',
-              '''compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }''',
-              s,
-              flags=re.S
-          )
-
-          s = re.sub(
-              r'kotlinOptions\s*\{.*?\}',
-              '''kotlinOptions {
-                  jvmTarget = "17"
-              }''',
-              s,
-              flags=re.S
-          )
-
-          p.write_text(s)
-          print("Java and Kotlin JVM targets set to 17")
-          PY
-
-      - name: Build Debug APK
+      - name: Build APK
         run: |
           gradle -p SmartCampusWidget :app:assembleDebug
 
@@ -73,3 +48,4 @@ jobs:
           path: SmartCampusWidget/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+          
